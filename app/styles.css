@@ -287,3 +287,21 @@ section { margin-bottom: 2.4rem; }
 .team-hero .tlogo { width: clamp(5rem, 11vw, 8rem); height: clamp(5rem, 11vw, 8rem); margin: 0; font-size: clamp(2rem, 4vw, 3rem); }
 .team-hero .tlogo.nologo::after { font-size: 0.5em; }
 .team-hero h1 { font-size: clamp(2.2rem, 5vw, var(--s5)); }
+
+/* ---------- radar chart (compare) ---------- */
+.radar-wrap { background: var(--boards); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.2rem 0.6rem; }
+.radar { position: relative; display: flex; justify-content: center; }
+.rsvg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.rsvg:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+.rring { fill: none; stroke: var(--ice-deep); stroke-width: 1; }
+.ravg { fill: none; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.55; }
+.rspoke { stroke: var(--line); stroke-width: 1; }
+.rspoke.on { stroke: var(--puck); stroke-width: 1.5; }
+.rlabel { fill: #36424c; font-family: var(--body); font-size: 13.5px; font-weight: 500; }
+.rshape { stroke-width: 2.5; stroke-linejoin: round; }
+.rdot { stroke-width: 2; }
+.rlegend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0 0 0.4rem; font-weight: 600; }
+.rlegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 0.45rem; vertical-align: 4px; }
+.rtip-row { display: flex; align-items: center; gap: 0.4rem; }
+.rkey { display: inline-block; width: 12px; height: 3px; border-radius: 2px; }
+.radar-wrap .sub { margin-top: 0.4rem; }

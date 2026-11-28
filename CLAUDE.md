@@ -32,6 +32,7 @@ The design is taken from a hockey rink. Keep new UI consistent with it:
 
 - Colours (CSS variables in `styles.css`): `--ice` #EEF3F6 background, `--boards` #FFFFFF surfaces, `--puck` #1A1F24 text, `--blue` #1F4FA8 (above average / primary), `--red` #C8202F (below average / alerts), `--kick` #8A97A3 muted.
 - Blue = good, red = bad, everywhere. Percentile colours come from `pctColor()` in `app.js`.
+- Player identity colours (compare radar, name swatches): `PLAYER_COLORS` teal #00A091, amber #CC6E00, purple #8E5BC9, always in that order. They're validated for colour-blind separation; never use blue/red for player identity.
 - Type: Barlow Condensed for headings, names and figures; Barlow for body text. Sentence case, no all-caps labels.
 - Check new views at mobile width (~390px) as well as desktop.
 

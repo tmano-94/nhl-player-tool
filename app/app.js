@@ -351,7 +351,7 @@ function viewCompare(param) {
   const n = ps.length;
   const groups = G ? G_GROUPS : SK_GROUPS;
   const who = ps.map((p, i) => `<div class="who${n === 2 && i === 1 ? " right" : ""}">
-      <h2>${playerLink(p)}</h2>
+      <h2><span class="sw" style="background:${PLAYER_COLORS[i]}" aria-hidden="true"></span>${playerLink(p)}</h2>
       <div class="line">${logoMark(p.team)}${p.team}, ${esc(p.pos)}, age ${p.age}, ${p.gp} GP</div>
       <button type="button" class="x" data-unpick="${esc(p.id)}">Remove</button>
     </div>`);
@@ -414,12 +414,25 @@ function viewCompare(param) {
     }).join("")}</tbody></table></div>`;
 
   return `<h1 style="font-size:var(--s4);margin-bottom:1rem">Compare players</h1>${picker}${header}${scoreboard}
+    <section class="radar-wrap"><h2>Profile shape</h2>
+      <div class="rlegend" aria-hidden="true">${ps.map((p, i) => `<span><i style="background:${PLAYER_COLORS[i]}"></i>${esc(p.name)}</span>`).join("")}</div>
+      <div class="radar" id="radar"></div>
+      ${new Set(ps.map((p) => p.posGroup)).size > 1 ? `<p class="note">These players play different positions, so each is ranked against his own group: ${ps.map((p) => `${esc(p.name.split(" ").slice(-1)[0])} against ${GROUP_LABEL[p.posGroup][1]}`).join(", ")}.</p>` : ""}
+      <p class="sub">Each spoke is a percentile within position group, from 0 at the centre to 100 at the edge. The dashed red ring is league average (50). A bigger shape means a better player across these stats. Hover or use the arrow keys for the numbers.</p>
+    </section>
     <section><div class="faceoff n${n}">${rows}</div>
     <p class="sub" style="margin-top:.6rem">In each category the better player keeps a solid bar and a dark score${n === 2 ? ", and the arrow points his way" : ""}; the other ${n === 2 ? "fades" : "players fade"}. Bars show percentile within position group: blue is above league average, red is below. The raw stat sits beside each percentile.</p></section>
     <section><h2>Contract and production</h2>${ctable}</section>`;
 }
 
 function bindCompare() {
+  const rh = document.getElementById("radar");
+  if (rh && compare.length >= 2) {
+    const ps = compare.map((id) => D.byId.get(id));
+    const draw = () => drawRadar(rh, ps, ps[0].posGroup === "G" ? RADAR_G : RADAR_S);
+    draw();
+    onResize = draw;
+  }
   const inp = document.getElementById("addp");
   if (inp) inp.onchange = () => {
     const v = inp.value;
@@ -429,6 +442,91 @@ function bindCompare() {
   };
   const c = document.getElementById("clearc");
   if (c) c.onclick = () => { compare = []; store.set(compare); location.hash = "#/compare/"; };
+}
+
+// ---------------------------------------------------------------- radar chart (compare)
+// Player identity colours (validated for colour-blind separation and 3:1 contrast on white).
+// Blue/red are reserved for above/below average, so players get teal, amber and purple.
+const PLAYER_COLORS = ["#00A091", "#CC6E00", "#8E5BC9"];
+// [stat, label, short label for narrow screens]
+const RADAR_S = [["ptsPer60", "Points", "Points"], ["gPer60", "Goals", "Goals"], ["sogPer60", "Shots", "Shots"], ["xgfPct", "Expected goals %", "xG%"], ["cfRel", "Corsi rel.", "Corsi"], ["hitPer60", "Hits", "Hits"], ["blkPer60", "Blocks", "Blocks"], ["atoi", "Ice time", "TOI"]];
+const RADAR_G = [["svPct", "Save %", "SV%"], ["gaa", "Goals against", "GAA"], ["gsaa", "GSAA", "GSAA"], ["gsaaPer60", "GSAA / 60", "GSAA/60"], ["qsPct", "Quality starts", "QS%"], ["gps", "Point shares", "GPS"]];
+
+function drawRadar(host, ps, axes) {
+  host.textContent = "";
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const W = Math.min(560, Math.max(300, host.clientWidth || 500));
+  const pad = W < 420 ? 62 : 92, R = W / 2 - pad, cx = W / 2, cy = R + 34, H = cy + R + 34;
+  const N = axes.length;
+  const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / N;
+  const pt = (i, v) => [cx + Math.cos(ang(i)) * R * (v / 100), cy + Math.sin(ang(i)) * R * (v / 100)];
+  const poly = (v) => axes.map((_, i) => pt(i, typeof v === "function" ? v(i) : v).join(",")).join(" ");
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "rsvg", role: "img", tabindex: "0",
+    "aria-label": `Radar chart comparing ${ps.map((p) => p.name).join(", ")} on ${axes.map((a) => a[1]).join(", ")}, as percentiles.` }, host);
+
+  [20, 40, 60, 80, 100].forEach((v) => el("polygon", { points: poly(v), class: "rring" }, svg));
+  el("polygon", { points: poly(50), class: "ravg" }, svg);
+  const spokes = axes.map((_, i) => { const [x, y] = pt(i, 100); return el("line", { x1: cx, y1: cy, x2: x, y2: y, class: "rspoke" }, svg); });
+  const narrow = W < 420;
+  axes.forEach(([, long, short], i) => {
+    const label = narrow ? short : long;
+    const [x, y] = pt(i, 100), a = ang(i), c = Math.cos(a), sn = Math.sin(a);
+    const t = el("text", { x: x + c * 14, y: y + sn * 14 + (sn > 0.3 ? 12 : sn < -0.3 ? -4 : 4), "text-anchor": Math.abs(c) < 0.3 ? "middle" : c > 0 ? "start" : "end", class: "rlabel" }, svg);
+    t.textContent = label;
+  });
+  const pctOf = (p, k) => (isNum(p.pct?.[k]) ? p.pct[k] : null);
+  ps.forEach((p, j) => {
+    const col = PLAYER_COLORS[j];
+    el("polygon", { points: poly((i) => pctOf(p, axes[i][0]) ?? 0), fill: col, "fill-opacity": ps.length > 2 ? 0.07 : 0.13, class: "rshape", stroke: col }, svg);
+  });
+  ps.forEach((p, j) => {
+    axes.forEach(([k], i) => {
+      const v = pctOf(p, k);
+      const [x, y] = pt(i, v ?? 0);
+      el("circle", { cx: x, cy: y, r: 5, fill: v == null ? "#fff" : PLAYER_COLORS[j], stroke: v == null ? PLAYER_COLORS[j] : "#fff", class: "rdot" }, svg);
+    });
+  });
+
+  // one tooltip per spoke listing every player
+  const tip = document.createElement("div"); tip.className = "vtip"; tip.hidden = true; host.appendChild(tip);
+  let cur = -1;
+  const show = (i) => {
+    cur = i;
+    spokes.forEach((s, j) => s.classList.toggle("on", j === i));
+    const [k, label] = axes[i];
+    tip.textContent = "";
+    const h = document.createElement("div"); h.className = "vtip-h"; h.textContent = label; tip.appendChild(h);
+    ps.forEach((p, j) => {
+      const row = document.createElement("div"); row.className = "rtip-row";
+      const key = document.createElement("span"); key.className = "rkey"; key.style.background = PLAYER_COLORS[j];
+      const b = document.createElement("b"); const v = pctOf(p, k); b.textContent = v == null ? "–" : String(v);
+      row.append(key, b, document.createTextNode(` ${p.name.split(" ").slice(-1)[0]} (${M[k].f(p[k])})`));
+      tip.appendChild(row);
+    });
+    tip.hidden = false;
+    const box = svg.getBoundingClientRect(), k2 = box.width / W;
+    const [x, y] = pt(i, 108);
+    const left = Math.max(0, Math.min(x * k2 + svg.offsetLeft - tip.offsetWidth / 2, host.clientWidth - tip.offsetWidth));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(0, y * k2 - tip.offsetHeight - 10)}px`;
+  };
+  const hide = () => { cur = -1; tip.hidden = true; spokes.forEach((s) => s.classList.remove("on")); };
+  svg.addEventListener("pointermove", (e) => {
+    const box = svg.getBoundingClientRect(), k2 = W / box.width;
+    const x = (e.clientX - box.left) * k2 - cx, y = (e.clientY - box.top) * k2 - cy;
+    if (Math.hypot(x, y) < 8 || Math.hypot(x, y) > R + 60) { hide(); return; }
+    let a = Math.atan2(y, x) + Math.PI / 2; if (a < 0) a += 2 * Math.PI;
+    const i = Math.round(a / ((2 * Math.PI) / N)) % N;
+    if (i !== cur) show(i);
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); show((cur + 1 + N) % N); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); show((cur - 1 + 2 * N) % N); }
+    else if (e.key === "Escape") hide();
+  });
 }
 
 // ---------------------------------------------------------------- contract value
