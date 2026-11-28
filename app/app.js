@@ -17,8 +17,9 @@ function toi(v) {
 }
 function money(v) {
   if (!isNum(v)) return "–";
-  if (Math.abs(v) >= 1e6) return `$${parseFloat((v / 1e6).toFixed(2))}M`;
-  return `$${Math.round(v / 1e3)}K`;
+  const sign = v < 0 ? "-" : "", a = Math.abs(v);
+  if (a >= 1e6) return `${sign}$${parseFloat((a / 1e6).toFixed(2))}M`;
+  return `${sign}$${Math.round(a / 1e3)}K`;
 }
 function signed(v, d = 1) { return isNum(v) ? (v > 0 ? "+" : "") + v.toFixed(d) : "–"; }
 function svp(v) { return isNum(v) ? v.toFixed(3).replace(/^0/, "") : "–"; }
