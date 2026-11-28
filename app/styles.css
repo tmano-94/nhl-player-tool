@@ -167,7 +167,31 @@ section { margin-bottom: 2.4rem; }
 .fo-bar { height: 1rem; border-radius: 2px; min-width: 2px; }
 .fo-side .t { min-width: 5.6rem; font-variant-numeric: tabular-nums; font-size: 0.88rem; white-space: nowrap; color: #4b5863; }
 .fo-side .t b { font-family: var(--display); font-size: 1.05rem; color: var(--puck); }
-.fo-side.win .t b { color: var(--blue); }
+.fo-side.win .t b { background: var(--puck); color: #fff; padding: 0.05em 0.35em; border-radius: 3px; }
+.fo-side.lose .fo-bar { opacity: 0.28; }
+.fo-side.lose .t { opacity: 0.6; }
+.fo-arrow { display: inline-block; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; vertical-align: 0; }
+.fo-arrow.l { border-right: 8px solid var(--puck); margin-right: 0.45em; }
+.fo-arrow.r { border-left: 8px solid var(--puck); order: 2; }
+.fo-lab { position: relative; }
+.fo-row:not(.n3) .fo-lab { padding: 0 14px; }
+.fo-row:not(.n3) .fo-arrow { position: absolute; top: 0.25em; }
+.fo-row:not(.n3) .fo-arrow.l { left: 0; }
+.fo-row:not(.n3) .fo-arrow.r { right: 0; }
+.fo-group small { display: block; font-family: var(--body); font-weight: 500; font-size: 0.8rem; color: var(--kick); margin-top: 0.1rem; }
+.fo-row.n3 + .fo-group, .faceoff.n3 .fo-group { text-align: left; }
+
+/* scoreboard: categories won */
+.scoreboard { background: var(--puck); color: #fff; border-radius: 6px; padding: 0.9rem 1.2rem 0.7rem; margin-bottom: 1rem; border-bottom: 4px solid var(--red); }
+.sb-row { display: flex; align-items: center; justify-content: center; gap: 1.4rem; }
+.sb-team { display: flex; align-items: baseline; gap: 0.8rem; opacity: 0.6; }
+.sb-team.lead { opacity: 1; }
+.sb-name { font-family: var(--display); font-weight: 600; font-size: var(--s2); }
+.sb-n { font-family: var(--display); font-weight: 700; font-size: var(--s5); line-height: 0.9; font-variant-numeric: tabular-nums; }
+.scoreboard.n2 .sb-team:nth-child(3) { flex-direction: row-reverse; }
+.sb-dash { font-family: var(--display); font-size: var(--s4); opacity: 0.5; }
+.sb-cap { text-align: center; margin: 0.2rem 0 0; font-size: 0.88rem; color: #c9d3db; }
+@media (max-width: 700px) { .sb-row { gap: 0.7rem; } .sb-team { gap: 0.4rem; } .sb-name { font-size: var(--s0); } .sb-n { font-size: var(--s3); } .sb-dash { font-size: var(--s2); } }
 .fo-track { flex: 1; display: flex; }
 .fo-side.left .fo-track { justify-content: flex-end; }
 .fo-track { position: relative; }

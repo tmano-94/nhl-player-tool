@@ -357,24 +357,46 @@ function viewCompare(param) {
     </div>`);
   const header = n === 2 ? `<div class="vs n2">${who[0]}<div class="mark" aria-hidden="true">vs</div>${who[1]}</div>` : `<div class="vs n3">${who.join("")}</div>`;
 
-  const best = (k) => {
-    const vals = ps.map((p) => p.pct?.[k]).filter(isNum);
-    return vals.length ? Math.max(...vals) : null;
+  // Winner of each category = highest percentile (percentiles already flip "lower is better" stats).
+  // A tie at the top, or a missing value, means nobody wins that row.
+  const lastName = (p) => p.name.split(" ").slice(-1)[0];
+  const winnerOf = (k) => {
+    const vals = ps.map((p) => p.pct?.[k]);
+    if (vals.filter(isNum).length < 2) return -1;
+    const top = Math.max(...vals.filter(isNum));
+    return vals.filter((v) => v === top).length === 1 ? vals.indexOf(top) : -1;
   };
-  const side = (p, k, cls, b) => {
+  const tally = ps.map(() => 0);
+  let counted = 0, tied = 0;
+  const side = (p, i, k, cls, w) => {
     const pct = p.pct?.[k];
     const has = isNum(pct);
-    return `<div class="fo-side ${cls}${has && pct === b && ps.filter((q) => q.pct?.[k] === b).length === 1 ? " win" : ""}">
+    const state = w < 0 ? "" : w === i ? " win" : " lose";
+    return `<div class="fo-side ${cls}${state}">
       <div class="fo-track"><span class="fo-bar" style="width:${has ? pct : 0}%;background:${has ? pctColor(pct) : "transparent"}"></span></div>
-      <span class="t"><b>${has ? pct : "–"}</b> <span class="raw">${M[k].f(p[k])}</span></span></div>`;
+      <span class="t"><b>${has ? pct : "–"}</b> <span class="raw">${M[k].f(p[k])}</span></span>${w === i ? `<span class="visually-hidden"> (better)</span>` : ""}</div>`;
   };
-  const rows = groups.map(([title, keys]) => `<div class="fo-group">${title}</div>` + keys.map((k) => {
-    const b = best(k);
-    const lab = `<div class="fo-lab">${esc(M[k].l)}${M[k].d ? `<small>${esc(M[k].d)}</small>` : ""}</div>`;
-    return n === 2
-      ? `<div class="fo-row">${side(ps[0], k, "left", b)}${lab}${side(ps[1], k, "", b)}</div>`
-      : `<div class="fo-row n3">${lab}${ps.map((p) => side(p, k, "", b)).join("")}</div>`;
-  }).join("")).join("");
+  const rows = groups.map(([title, keys]) => {
+    const gt = ps.map(() => 0);
+    const body = keys.map((k) => {
+      const w = winnerOf(k);
+      const valid = ps.filter((p) => isNum(p.pct?.[k])).length >= 2;
+      if (valid) { counted++; if (w < 0) tied++; else { tally[w]++; gt[w]++; } }
+      const arrow = n === 2 && w >= 0 ? `<span class="fo-arrow ${w === 0 ? "l" : "r"}" aria-hidden="true"></span>` : "";
+      const lab = `<div class="fo-lab">${arrow}${esc(M[k].l)}${M[k].d ? `<small>${esc(M[k].d)}</small>` : ""}</div>`;
+      return n === 2
+        ? `<div class="fo-row">${side(ps[0], 0, k, "left", w)}${lab}${side(ps[1], 1, k, "", w)}</div>`
+        : `<div class="fo-row n3">${lab}${ps.map((p, i) => side(p, i, k, "", w)).join("")}</div>`;
+    }).join("");
+    const gl = ps.map((p, i) => `${esc(lastName(p))} ${gt[i]}`).join(", ");
+    return `<div class="fo-group">${title}<small>${gl}</small></div>${body}`;
+  }).join("");
+
+  const lead = Math.max(...tally), leaders = tally.filter((t) => t === lead).length;
+  const scoreboard = `<div class="scoreboard n${n}" role="group" aria-label="Categories won">
+    <div class="sb-row">${ps.map((p, i) => `<div class="sb-team${tally[i] === lead && leaders === 1 ? " lead" : ""}"><span class="sb-name">${esc(lastName(p))}</span><span class="sb-n">${tally[i]}</span></div>`).join(n === 2 ? `<span class="sb-dash" aria-hidden="true">–</span>` : "")}</div>
+    <p class="sb-cap">Categories won out of ${counted}${tied ? `, ${tied} tied` : ""}. ${leaders === 1 ? `${esc(ps[tally.indexOf(lead)].name)} is better in more of them.` : "Dead even."}</p>
+  </div>`;
 
   const money3 = [
     ["Cap hit", (p) => p.contract?.capHit, money, -1],
@@ -391,9 +413,9 @@ function viewCompare(param) {
       return `<tr><td class="l">${l}</td>${vals.map((v) => `<td class="num${target !== null && v === target ? " hot" : ""}">${f(v)}</td>`).join("")}</tr>`;
     }).join("")}</tbody></table></div>`;
 
-  return `<h1 style="font-size:var(--s4);margin-bottom:1rem">Compare players</h1>${picker}${header}
+  return `<h1 style="font-size:var(--s4);margin-bottom:1rem">Compare players</h1>${picker}${header}${scoreboard}
     <section><div class="faceoff n${n}">${rows}</div>
-    <p class="sub" style="margin-top:.6rem">Bars show percentile within position group; blue is above league average, red is below. The raw value sits beside each percentile, and the leader in each row is highlighted.</p></section>
+    <p class="sub" style="margin-top:.6rem">In each category the better player keeps a solid bar and a dark score${n === 2 ? ", and the arrow points his way" : ""}; the other ${n === 2 ? "fades" : "players fade"}. Bars show percentile within position group: blue is above league average, red is below. The raw stat sits beside each percentile.</p></section>
     <section><h2>Contract and production</h2>${ctable}</section>`;
 }
 
