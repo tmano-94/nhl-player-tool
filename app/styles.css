@@ -248,9 +248,17 @@ section { margin-bottom: 2.4rem; }
 .vlegend i.dash { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--puck); opacity: 0.6; vertical-align: 3px; }
 .cols.even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); gap: 2rem; }
 
+/* ---------- team logos ---------- */
+.tmark { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; margin-right: 0.45em; vertical-align: middle; flex: none; }
+.tmark img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.25); }
+.tmark.nologo { border-radius: 50%; background: var(--tb); color: var(--tf); }
+.tmark.nologo::after { content: attr(data-abbr); font-family: var(--display); font-weight: 700; font-size: 0.6em; }
+.tname { display: flex; align-items: center; }
+.teamlink { color: inherit; }
+.teamlink:hover { text-decoration: underline; }
+
 /* ---------- team page header ---------- */
-.team-hero { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.6rem; }
-.tlogo { flex: none; width: clamp(4.5rem, 10vw, 7rem); height: clamp(4.5rem, 10vw, 7rem); display: grid; place-items: center; }
-.tlogo img { width: 100%; height: 100%; object-fit: contain; }
-.tbadge { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: clamp(1.3rem, 3vw, 2rem); }
+.team-hero { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }
+.team-hero .tlogo { width: clamp(5rem, 11vw, 8rem); height: clamp(5rem, 11vw, 8rem); margin: 0; font-size: clamp(2rem, 4vw, 3rem); }
+.team-hero .tlogo.nologo::after { font-size: 0.5em; }
 .team-hero h1 { font-size: clamp(2.2rem, 5vw, var(--s5)); }

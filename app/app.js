@@ -300,7 +300,7 @@ function viewPlayer(id) {
     <div class="sweater" aria-hidden="true">${face}</div>
     <div>
       <h1>${esc(p.name)}</h1>
-      <div class="line">${esc(teamName(p.team))}${p.teams.length > 1 ? ` <span class="muted">(also ${esc(p.teams.slice(0, -1).join(", "))})</span>` : ""}. ${posLabel(p)}, age ${p.age}.</div>
+      <div class="line"><a class="teamlink" href="#/team/${p.team}">${logoMark(p.team)}${esc(teamName(p.team))}</a>${p.teams.length > 1 ? ` <span class="muted">(also ${esc(p.teams.slice(0, -1).join(", "))})</span>` : ""}. ${posLabel(p)}, age ${p.age}.</div>
       <div class="acts">
         <button type="button" class="btn" data-pick="${esc(p.id)}" aria-pressed="${compare.includes(p.id)}" data-label="1">${compare.includes(p.id) ? "Remove from comparison" : "Add to comparison"}</button>
         <a class="btn ghost" href="https://www.hockey-reference.com/players/${p.id[0]}/${esc(p.id)}.html" target="_blank" rel="noopener">Hockey Reference page</a>
@@ -349,7 +349,7 @@ function viewCompare(param) {
   const groups = G ? G_GROUPS : SK_GROUPS;
   const who = ps.map((p, i) => `<div class="who${n === 2 && i === 1 ? " right" : ""}">
       <h2>${playerLink(p)}</h2>
-      <div class="line">${p.team}, ${esc(p.pos)}, age ${p.age}, ${p.gp} GP</div>
+      <div class="line">${logoMark(p.team)}${p.team}, ${esc(p.pos)}, age ${p.age}, ${p.gp} GP</div>
       <button type="button" class="x" data-unpick="${esc(p.id)}">Remove</button>
     </div>`);
   const header = n === 2 ? `<div class="vs n2">${who[0]}<div class="mark" aria-hidden="true">vs</div>${who[1]}</div>` : `<div class="vs n3">${who.join("")}</div>`;
@@ -637,7 +637,7 @@ function viewTeams() {
   <div class="caplist">${rows.map(({ t, c }) => {
     const used = c["Projected Cap Hit"], lim = c["NHL Cap Limit"], space = c["Projected Cap Space"];
     const w = lim ? Math.min(100, (used / lim) * 100) : 0;
-    return `<a class="caprow" href="#/team/${t.abbr}"><span>${esc(t.name)}</span><span class="capbar" role="img" aria-label="${Math.round(w)}% of cap used"><span class="${space < 0 ? "over" : ""}" style="width:${w}%"></span></span><span class="space${space < 0 ? " neg" : ""}">${money(Math.abs(space))}${space < 0 ? " over" : " free"}</span></a>`;
+    return `<a class="caprow" href="#/team/${t.abbr}"><span class="tname">${logoMark(t.abbr)}${esc(t.name)}</span><span class="capbar" role="img" aria-label="${Math.round(w)}% of cap used"><span class="${space < 0 ? "over" : ""}" style="width:${w}%"></span></span><span class="space${space < 0 ? " neg" : ""}">${money(Math.abs(space))}${space < 0 ? " over" : " free"}</span></a>`;
   }).join("")}</div>`;
 }
 
@@ -662,6 +662,11 @@ const TEAM_COLORS = {
 };
 const NHL_LOGO_CODE = { VEG: "VGK" };
 const teamLogo = (abbr) => `https://assets.nhle.com/logos/nhl/svg/${NHL_LOGO_CODE[abbr] || abbr}_light.svg`;
+// Team logo; if the image can't load, the span shows a badge in team colours with the team code
+function logoMark(abbr, cls = "tmark") {
+  const tc = TEAM_COLORS[abbr] || { bg: "#1A1F24", fg: "#ffffff" };
+  return `<span class="${cls}" data-abbr="${esc(abbr)}" style="--tb:${tc.bg};--tf:${tc.fg}"><img src="${teamLogo(abbr)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nologo');this.remove()" /></span>`;
+}
 
 function applyTeamTheme(abbr) {
   const c = TEAM_COLORS[abbr], s = document.documentElement.style;
@@ -672,12 +677,7 @@ function applyTeamTheme(abbr) {
 function viewTeam(abbr) {
   const t = D.teams.find((x) => x.abbr === abbr);
   if (!t) return `<p class="empty">No team with that code. <a href="#/teams">See all teams</a></p>`;
-  const tc = TEAM_COLORS[abbr] || { bg: "var(--puck)", fg: "#fff" };
-  const badge = `<span class="tbadge" style="background:${tc.bg};color:${tc.fg}">${abbr}</span>`;
-  const hero = `<div class="team-hero">
-    <span class="tlogo"><img src="${teamLogo(abbr)}" alt="${esc(t.name)} logo" width="112" height="112" onerror="this.outerHTML=this.parentNode.dataset.fallback" /></span>
-    <h1>${esc(t.name)}</h1>
-  </div>`.replace('class="tlogo"', `class="tlogo" data-fallback='${badge}'`);
+  const hero = `<div class="team-hero">${logoMark(abbr, "tmark tlogo")}<h1>${esc(t.name)}</h1></div>`;
   const seasons = Object.keys(t.cap);
   const keys = ["NHL Cap Limit", "Projected Cap Hit", "Projected Cap Space", "LTIR Pool", "Deadline Cap Space"];
   const roster = t.roster.map((id) => D.byId.get(id)).filter(Boolean).sort((a, b) => (b.contract?.capHit || 0) - (a.contract?.capHit || 0));
