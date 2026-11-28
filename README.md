@@ -1,4 +1,4 @@
-# NHL Scout
+# NHL Player Tool
 
 An interactive scouting tool for NHL players: stats, advanced stats, NHL EDGE tracking data, contracts, and side-by-side player comparisons.
 

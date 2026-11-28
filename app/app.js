@@ -1,4 +1,4 @@
-/* NHL Scout — static single-page app. No dependencies; data comes from ./data/*.json */
+/* NHL Player Tool — static single-page app. No dependencies; data comes from ./data/*.json */
 "use strict";
 
 const D = { skaters: [], goalies: [], teams: [], edge: null, meta: null, byId: new Map() };
