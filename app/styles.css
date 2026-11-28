@@ -305,3 +305,11 @@ section { margin-bottom: 2.4rem; }
 .rtip-row { display: flex; align-items: center; gap: 0.4rem; }
 .rkey { display: inline-block; width: 12px; height: 3px; border-radius: 2px; }
 .radar-wrap .sub { margin-top: 0.4rem; }
+
+/* compare: contract table and radar side by side */
+.cmp-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2rem; align-items: start; margin-top: 1rem; }
+.cmp-pair > section { margin-bottom: 0; }
+.cmp-pair .radar-wrap h2 { margin-bottom: 0.6rem; }
+@media (max-width: 960px) { .cmp-pair { grid-template-columns: minmax(0, 1fr); } }
+.cmp-pair .radar-wrap { background: none; border: 0; padding: 0; }
+.cmp-pair .radar { background: var(--boards); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.4rem; }

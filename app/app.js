@@ -414,15 +414,17 @@ function viewCompare(param) {
     }).join("")}</tbody></table></div>`;
 
   return `<h1 style="font-size:var(--s4);margin-bottom:1rem">Compare players</h1>${picker}${header}${scoreboard}
+    <section><div class="faceoff n${n}">${rows}</div>
+    <p class="sub" style="margin-top:.6rem">In each category the better player keeps a solid bar and a dark score${n === 2 ? ", and the arrow points his way" : ""}; the other ${n === 2 ? "fades" : "players fade"}. Bars show percentile within position group: blue is above league average, red is below. The raw stat sits beside each percentile.</p></section>
+    <div class="cmp-pair">
+      <section class="cmp-money"><h2>Contract and production</h2>${ctable}</section>
     <section class="radar-wrap"><h2>Profile shape</h2>
       <div class="rlegend" aria-hidden="true">${ps.map((p, i) => `<span><i style="background:${PLAYER_COLORS[i]}"></i>${esc(p.name)}</span>`).join("")}</div>
       <div class="radar" id="radar"></div>
       ${new Set(ps.map((p) => p.posGroup)).size > 1 ? `<p class="note">These players play different positions, so each is ranked against his own group: ${ps.map((p) => `${esc(p.name.split(" ").slice(-1)[0])} against ${GROUP_LABEL[p.posGroup][1]}`).join(", ")}.</p>` : ""}
       <p class="sub">Each spoke is a percentile within position group, from 0 at the centre to 100 at the edge. The dashed red ring is league average (50). A bigger shape means a better player across these stats. Hover or use the arrow keys for the numbers.</p>
     </section>
-    <section><div class="faceoff n${n}">${rows}</div>
-    <p class="sub" style="margin-top:.6rem">In each category the better player keeps a solid bar and a dark score${n === 2 ? ", and the arrow points his way" : ""}; the other ${n === 2 ? "fades" : "players fade"}. Bars show percentile within position group: blue is above league average, red is below. The raw stat sits beside each percentile.</p></section>
-    <section><h2>Contract and production</h2>${ctable}</section>`;
+    </div>`;
 }
 
 function bindCompare() {
