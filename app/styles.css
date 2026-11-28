@@ -221,3 +221,25 @@ section { margin-bottom: 2.4rem; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .page-title { font-size: var(--s4); margin-bottom: 1rem; }
+
+/* ---------- contract value scatter ---------- */
+.vchart { position: relative; background: var(--boards); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.4rem 0.2rem; }
+.vsvg { display: block; overflow: visible; touch-action: pan-y; }
+.vgrid line { stroke: var(--ice-deep); stroke-width: 1; }
+.vgrid text { fill: var(--kick); font-size: 12px; font-family: var(--body); font-variant-numeric: tabular-nums; }
+.vaxis { stroke: var(--kick); stroke-width: 1; }
+.vlab { fill: #4b5863; font-size: 12.5px; font-family: var(--body); }
+.vtrend { stroke: var(--puck); stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.55; }
+.vdot { stroke: var(--boards); stroke-width: 2; }
+.vdot.dim { opacity: 0.18; }
+.vdot.focus { stroke: var(--puck); stroke-width: 2.5; }
+.vring { fill: none; stroke: var(--puck); stroke-width: 2; pointer-events: none; }
+.vname { font-family: var(--display); font-weight: 600; font-size: 13px; fill: var(--puck); paint-order: stroke; stroke: var(--boards); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.vname.focus { font-size: 15px; font-weight: 700; }
+.vtip { position: absolute; z-index: 5; pointer-events: none; background: var(--puck); color: #c9d3db; padding: 0.5rem 0.7rem; border-radius: 4px; font-size: 0.85rem; line-height: 1.35; white-space: nowrap; }
+.vtip b { color: #fff; font-variant-numeric: tabular-nums; }
+.vtip-h { color: #fff; font-family: var(--display); font-weight: 600; font-size: 1rem; margin-bottom: 0.15rem; }
+.vlegend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.85rem; color: #4b5863; margin: 0 0 0.6rem; }
+.vlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.4rem; vertical-align: -1px; }
+.vlegend i.dash { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--puck); opacity: 0.6; vertical-align: 3px; }
+.cols.even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); gap: 2rem; }

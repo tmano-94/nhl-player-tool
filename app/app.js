@@ -322,7 +322,8 @@ function viewPlayer(id) {
         <ul class="similar">${sim.map(({ q, score }) => `<li><span>${playerLink(q)} <span class="muted">${q.team}, ${money(q.contract?.capHit)}</span></span><a href="#/compare/${encodeURIComponent(p.id)},${encodeURIComponent(q.id)}">Compare (${score}% match)</a></li>`).join("")}</ul></section>` : ""}
     </div>
   </div>
-  <section><h2>Contract</h2>${contractBlock(p)}</section>`;
+  <section><h2>Contract</h2>${contractBlock(p)}</section>
+  ${valuePanel(p)}`;
 }
 
 // ---------------------------------------------------------------- compare
@@ -405,6 +406,228 @@ function bindCompare() {
   if (c) c.onclick = () => { compare = []; store.set(compare); location.hash = "#/compare/"; };
 }
 
+// ---------------------------------------------------------------- contract value
+// Performance vs cap hit. A least-squares line through everyone in the position group
+// gives the "expected" output for each cap hit; distance from that line is value.
+const VALUE_METRICS = {
+  S: [
+    { k: "pts82", l: "Points per 82 games", short: "pts/82", get: (p) => (p.gp ? (p.pts / p.gp) * 82 : null), f: (v) => fixed(v, 1) },
+    { k: "g82", l: "Goals per 82 games", short: "goals/82", get: (p) => (p.gp ? (p.g / p.gp) * 82 : null), f: (v) => fixed(v, 1) },
+    { k: "psPer82", l: "Point shares per 82 games", short: "PS/82", get: (p) => p.psPer82, f: (v) => fixed(v, 1) },
+    { k: "xgfPct", l: "Expected goals %", short: "xGF%", get: (p) => p.xgfPct, f: (v) => fixed(v, 1) },
+  ],
+  G: [
+    { k: "gsaaPer60", l: "Goals saved above average per 60", short: "GSAA/60", get: (p) => p.gsaaPer60, f: (v) => signed(v, 2) },
+    { k: "svPct", l: "Save %", short: "SV%", get: (p) => p.svPct, f: svp },
+  ],
+};
+const GROUP_LABEL = { F: ["forward", "forwards"], D: ["defenceman", "defencemen"], G: ["goalie", "goalies"] };
+const VALUE_MIN_GP = { F: 10, D: 10, G: 6 };
+
+function valueModel(group, metricKey, minGp) {
+  const metric = VALUE_METRICS[group === "G" ? "G" : "S"].find((m) => m.k === metricKey) || VALUE_METRICS[group === "G" ? "G" : "S"][0];
+  const src = group === "G" ? D.goalies : D.skaters;
+  const rows = src
+    .filter((p) => p.posGroup === group && (p.gp || 0) >= minGp && isNum(p.contract?.capHit))
+    .map((p) => ({ p, x: p.contract.capHit / 1e6, y: metric.get(p) }))
+    .filter((r) => isNum(r.y));
+  const n = rows.length;
+  const mx = rows.reduce((s, r) => s + r.x, 0) / n, my = rows.reduce((s, r) => s + r.y, 0) / n;
+  const sxy = rows.reduce((s, r) => s + (r.x - mx) * (r.y - my), 0), sxx = rows.reduce((s, r) => s + (r.x - mx) ** 2, 0);
+  const b = sxx ? sxy / sxx : 0, a = my - b * mx;
+  rows.forEach((r) => { r.exp = a + b * r.x; r.res = r.y - r.exp; });
+  const sd = Math.sqrt(rows.reduce((s, r) => s + r.res ** 2, 0) / Math.max(1, n - 2)) || 1;
+  rows.forEach((r) => { r.z = r.res / sd; });
+  const ranked = [...rows].sort((p, q) => q.res - p.res);
+  ranked.forEach((r, i) => { r.rank = i + 1; });
+  return { group, metric, minGp, rows, a, b, sd, n, byId: new Map(rows.map((r) => [r.p.id, r])) };
+}
+const valueColor = (z) => pctColor(Math.max(0, Math.min(100, 50 + z * 25)));
+
+function niceTicks(lo, hi, count) {
+  const span = hi - lo || 1, step0 = span / count, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => span / s <= count) || mag * 10;
+  const L = Math.floor(lo / step) * step, H = Math.ceil(hi / step) * step;
+  const out = [];
+  for (let v = L; v <= H + 1e-9; v += step) out.push(+v.toFixed(6));
+  return { ticks: out, lo: L, hi: H };
+}
+
+function drawValueChart(host, model, { focus = [], team = "", compact = false } = {}) {
+  host.textContent = "";
+  if (model.n < 5) { host.textContent = "Not enough players with a contract to chart."; return; }
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const W = Math.max(300, host.clientWidth || 700);
+  const H = compact ? Math.min(340, Math.max(260, W * 0.55)) : Math.min(540, Math.max(320, W * 0.52));
+  const m = { t: 14, r: 18, b: 46, l: 54 };
+  const xs = niceTicks(0, Math.max(...model.rows.map((r) => r.x)), W < 500 ? 4 : 7);
+  const ys0 = model.rows.map((r) => r.y);
+  const ys = niceTicks(Math.min(...ys0), Math.max(...ys0), compact ? 5 : 6);
+  const X = (v) => m.l + ((v - xs.lo) / (xs.hi - xs.lo)) * (W - m.l - m.r);
+  const Y = (v) => H - m.b - ((v - ys.lo) / (ys.hi - ys.lo)) * (H - m.t - m.b);
+  const metric = model.metric;
+  const fmtY = (v) => (metric.k === "svPct" ? svp(v) : Number.isInteger(v) ? String(v) : v.toFixed(Math.abs(v) < 1 ? 2 : 1));
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", class: "vsvg", role: "img",
+    "aria-label": `Scatter chart of ${metric.l.toLowerCase()} against cap hit for ${model.n} ${GROUP_LABEL[model.group][1]}. Dots above the dashed trend line produce more than expected for their cap hit.` }, host);
+  const grid = el("g", { class: "vgrid" }, svg);
+  ys.ticks.forEach((t) => {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, grid);
+    const tx = el("text", { x: m.l - 8, y: Y(t) + 4, "text-anchor": "end" }, grid); tx.textContent = fmtY(t);
+  });
+  xs.ticks.forEach((t) => {
+    const tx = el("text", { x: X(t), y: H - m.b + 18, "text-anchor": "middle" }, grid); tx.textContent = `$${t}M`;
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "vaxis" }, svg);
+  const xl = el("text", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle", class: "vlab" }, svg); xl.textContent = `Cap hit, ${D.meta.season}`;
+  const yl = el("text", { x: 14, y: (m.t + H - m.b) / 2, "text-anchor": "middle", class: "vlab", transform: `rotate(-90 14 ${(m.t + H - m.b) / 2})` }, svg); yl.textContent = metric.l;
+
+  // expected line, clipped to the plot
+  const x0 = xs.lo, x1 = xs.hi;
+  const clampY = (v) => Math.max(ys.lo, Math.min(ys.hi, v));
+  el("line", { x1: X(x0), y1: Y(clampY(model.a + model.b * x0)), x2: X(x1), y2: Y(clampY(model.a + model.b * x1)), class: "vtrend" }, svg);
+
+  const focusSet = new Set(focus);
+  const dim = (r) => team && r.p.team !== team;
+  const dots = el("g", {}, svg);
+  const order = [...model.rows].sort((a, b) => (focusSet.has(a.p.id) || a.p.team === team) - (focusSet.has(b.p.id) || b.p.team === team));
+  order.forEach((r) => {
+    const f = focusSet.has(r.p.id);
+    r.cx = X(r.x); r.cy = Y(r.y);
+    el("circle", { cx: r.cx, cy: r.cy, r: f ? 7 : 4.5, fill: valueColor(r.z), class: `vdot${f ? " focus" : ""}${dim(r) ? " dim" : ""}` }, dots);
+  });
+  // direct labels: focused players, plus team players when a team is highlighted
+  const labelled = model.rows.filter((r) => focusSet.has(r.p.id) || (team && r.p.team === team));
+  // greedy placement: focused players first, skip any label that would collide
+  const placed = [];
+  const fits = (b) => placed.every((q) => b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2);
+  labelled.sort((a, b) => focusSet.has(b.p.id) - focusSet.has(a.p.id) || b.y - a.y).forEach((r) => {
+    const txt = r.p.name.split(" ").slice(-1)[0], w = txt.length * 7.2 + 4, f = focusSet.has(r.p.id);
+    const tries = [[10, 4, "start"], [-10, 4, "end"], [6, -9, "start"], [6, 17, "start"]];
+    for (const [dx, dy, anchor] of tries) {
+      const x1 = anchor === "start" ? r.cx + dx : r.cx + dx - w, b = { x1, x2: x1 + w, y1: r.cy + dy - 11, y2: r.cy + dy + 2 };
+      if (b.x1 < m.l || b.x2 > W) continue;
+      if (!f && !fits(b)) continue;
+      placed.push(b);
+      const t = el("text", { x: r.cx + dx, y: r.cy + dy, "text-anchor": anchor, class: `vname${f ? " focus" : ""}` }, svg);
+      t.textContent = txt;
+      break;
+    }
+  });
+
+  // hover: nearest dot within 20px
+  const ring = el("circle", { r: 9, class: "vring", visibility: "hidden" }, svg);
+  const tip = document.createElement("div"); tip.className = "vtip"; tip.hidden = true; host.appendChild(tip);
+  let hot = null;
+  const line = (strong, rest) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = strong; d.append(b, document.createTextNode(" " + rest)); return d; };
+  svg.addEventListener("pointermove", (e) => {
+    const box = svg.getBoundingClientRect(), k = W / box.width;
+    const px = (e.clientX - box.left) * k, py = (e.clientY - box.top) * k;
+    let best = null, bd = 20 * k;
+    for (const r of model.rows) { const d = Math.hypot(r.cx - px, r.cy - py); if (d < bd) { bd = d; best = r; } }
+    hot = best;
+    if (!best) { tip.hidden = true; ring.setAttribute("visibility", "hidden"); svg.style.cursor = ""; return; }
+    svg.style.cursor = "pointer";
+    ring.setAttribute("cx", best.cx); ring.setAttribute("cy", best.cy); ring.setAttribute("visibility", "visible");
+    tip.textContent = "";
+    const h = document.createElement("div"); h.className = "vtip-h"; h.textContent = `${best.p.name}, ${best.p.team}`;
+    const diff = best.res >= 0 ? `${metric.f(best.res).replace(/^\+?/, "+")} vs expected` : `${metric.f(best.res)} vs expected`;
+    tip.append(h, line(money(best.p.contract.capHit), "cap hit"), line(metric.f(best.y), metric.short), line(metric.f(best.exp), "expected for that cap hit"), line(diff.split(" ")[0], diff.split(" ").slice(1).join(" ")));
+    tip.hidden = false;
+    const tx = best.cx / k, ty = best.cy / k;
+    tip.style.left = `${Math.min(tx + 14, box.width - tip.offsetWidth - 4)}px`;
+    tip.style.top = `${Math.max(0, ty - tip.offsetHeight - 10)}px`;
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; ring.setAttribute("visibility", "hidden"); hot = null; });
+  svg.addEventListener("click", () => { if (hot) location.hash = `#/player/${encodeURIComponent(hot.p.id)}`; });
+}
+
+const valueLegend = `<div class="vlegend" aria-hidden="true">
+  <span><i style="background:${pctColor(95)}"></i>More than expected for the money</span>
+  <span><i style="background:${pctColor(50)}"></i>About as expected</span>
+  <span><i style="background:${pctColor(5)}"></i>Less than expected</span>
+  <span><i class="dash"></i>Expected output for each cap hit</span>
+</div>`;
+
+const vui = { group: "F", metric: "pts82", minGp: 10, team: "", find: "" };
+
+function viewValue() {
+  const kind = vui.group === "G" ? "G" : "S";
+  if (!VALUE_METRICS[kind].some((m) => m.k === vui.metric)) vui.metric = VALUE_METRICS[kind][0].k;
+  const model = valueModel(vui.group, vui.metric, vui.minGp);
+  const mt = model.metric;
+  const table = (rows, title) => `<section><h3>${title}</h3><div class="tablewrap"><table>
+    <thead><tr><th></th><th class="l">Player</th><th class="l">Team</th><th>Cap hit</th><th>${esc(mt.short)}</th><th>Expected</th><th>Difference</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${pickBtn(r.p)}</td><td class="l name">${playerLink(r.p)}</td><td class="l">${r.p.team}</td><td class="num">${money(r.p.contract.capHit)}</td><td class="num">${mt.f(r.y)}</td><td class="num muted">${mt.f(r.exp)}</td><td class="num ${r.res >= 0 ? "hot" : "cold"}">${(r.res >= 0 ? "+" : "") + mt.f(r.res).replace(/^\+/, "")}</td></tr>`).join("")}</tbody></table></div></section>`;
+  const ranked = [...model.rows].sort((a, b) => b.res - a.res);
+  const pricey = model.rows.filter((r) => r.x >= 5).sort((a, b) => a.res - b.res);
+  const slope = model.b;
+  return `<h1 class="page-title" style="margin-bottom:.4rem">Contract value</h1>
+  <p class="sub">How much each player produces for what he costs. Every dot is a player on a current contract. The dashed line shows what a typical ${GROUP_LABEL[vui.group][0]} produces at each cap hit, so dots above it are giving more than their money's worth.</p>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Position group">
+      ${[["F", "Forwards"], ["D", "Defence"], ["G", "Goalies"]].map(([g, l]) => `<button type="button" data-vgroup="${g}" aria-pressed="${vui.group === g}">${l}</button>`).join("")}
+    </div>
+    <label>Performance measure<select id="vmetric">${VALUE_METRICS[kind].map((m) => `<option value="${m.k}"${m.k === vui.metric ? " selected" : ""}>${m.l}</option>`).join("")}</select></label>
+    <label>Highlight team<select id="vteam"><option value="">None</option>${D.teams.map((t) => `<option value="${t.abbr}"${vui.team === t.abbr ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+    <label>Find player<input type="search" id="vfind" list="vplist" value="${esc(vui.find)}" placeholder="Name" autocomplete="off" /></label>
+    <datalist id="vplist">${model.rows.map((r) => `<option value="${esc(r.p.name)}"></option>`).join("")}</datalist>
+    <label>Min. games<input type="number" id="vmingp" min="1" max="82" value="${vui.minGp}" /></label>
+  </div>
+  ${valueLegend}
+  <div class="vchart" id="vchart"></div>
+  <p class="sub" style="margin-top:.6rem">${model.n} ${GROUP_LABEL[vui.group][1]} with ${vui.minGp}+ games. ${Math.abs(slope) * 10 < model.sd * 0.3
+    ? `Cap hit barely predicts ${esc(mt.short)} here: higher-paid ${GROUP_LABEL[vui.group][1]} aren't reliably better.`
+    : `On average, each extra $1M of cap hit buys ${mt.f(Math.abs(slope)).replace(/^\+/, "")} ${slope >= 0 ? "more" : "less"} ${esc(mt.short)}.`} Hover a dot for details; select it to open the player.</p>
+  <div class="cols even">${table(ranked.slice(0, 10), "Most value for the money")}${table(pricey.slice(0, 10), "Least value, $5M+ contracts")}</div>`;
+}
+
+function bindValue() {
+  const draw = () => {
+    const model = valueModel(vui.group, vui.metric, vui.minGp);
+    const q = vui.find.trim().toLowerCase();
+    const focus = q ? model.rows.filter((r) => r.p.name.toLowerCase() === q || (q.length > 3 && r.p.name.toLowerCase().includes(q))).map((r) => r.p.id).slice(0, 5) : [];
+    drawValueChart(document.getElementById("vchart"), model, { focus, team: vui.team });
+  };
+  document.querySelectorAll("[data-vgroup]").forEach((b) => b.onclick = () => { vui.group = b.dataset.vgroup; vui.minGp = VALUE_MIN_GP[vui.group]; render(); });
+  document.getElementById("vmetric").onchange = (e) => { vui.metric = e.target.value; render(); };
+  document.getElementById("vteam").onchange = (e) => { vui.team = e.target.value; draw(); };
+  document.getElementById("vfind").oninput = (e) => { vui.find = e.target.value; draw(); };
+  let t;
+  document.getElementById("vmingp").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { vui.minGp = Math.max(1, +e.target.value || 1); render(); }, 300); };
+  draw();
+  onResize = draw;
+}
+
+// contract-value panel on a player's profile
+function valuePanel(p) {
+  if (!p.contract?.capHit) return "";
+  return `<section><h2>Value for money</h2><div id="pvalue"></div></section>`;
+}
+function bindPlayerValue(p) {
+  const host = document.getElementById("pvalue");
+  if (!host) return;
+  const g = p.posGroup, kind = g === "G" ? "G" : "S";
+  const metric = VALUE_METRICS[kind][0];
+  const model = valueModel(g, metric.k, VALUE_MIN_GP[g]);
+  const me = model.byId.get(p.id);
+  const name = p.name.split(" ").slice(-1)[0];
+  let text;
+  if (me) {
+    const more = me.res >= 0;
+    text = `At ${money(p.contract.capHit)}, a typical ${GROUP_LABEL[g][0]} produces about ${metric.f(me.exp).replace(/^\+/, "")} ${metric.short}. ${esc(name)} is at ${metric.f(me.y)}, <b class="${more ? "hot" : "cold"}">${metric.f(Math.abs(me.res)).replace(/^\+/, "")} ${more ? "more" : "less"} than expected</b>. That ranks ${ordinal(me.rank)} of ${model.n} ${GROUP_LABEL[g][1]} for value.`;
+  } else {
+    text = `${esc(name)} hasn't played enough games yet to be placed on the chart; he's compared once he reaches ${model.minGp} games.`;
+  }
+  host.innerHTML = `<p class="sub">${text}</p>${valueLegend}<div class="vchart" id="pvchart"></div>
+    <p class="sub" style="margin-top:.5rem">Compared with ${model.n} ${GROUP_LABEL[g][1]} on current contracts. <a href="#/value" data-vjump="${g}">Explore every contract</a></p>`;
+  const draw = () => drawValueChart(document.getElementById("pvchart"), model, { focus: [p.id], compact: true });
+  draw();
+  onResize = draw;
+  host.querySelector("[data-vjump]").onclick = () => { vui.group = g; vui.metric = metric.k; vui.minGp = VALUE_MIN_GP[g]; vui.team = ""; vui.find = p.name; };
+}
+
 // ---------------------------------------------------------------- teams
 function viewTeams() {
   const season = D.meta.season;
@@ -457,13 +680,15 @@ function render() {
   const view = document.getElementById("view");
   let html, bind;
   switch (route) {
-    case "player": html = viewPlayer(decodeURIComponent(param)); break;
+    case "player": html = viewPlayer(decodeURIComponent(param)); bind = () => { const p = D.byId.get(decodeURIComponent(param)); if (p) bindPlayerValue(p); }; break;
+    case "value": html = viewValue(); bind = bindValue; break;
     case "compare": html = viewCompare(h.includes("/") ? param : undefined); bind = bindCompare; break;
     case "teams": html = viewTeams(); break;
     case "team": html = viewTeam(param); break;
     case "edge": html = viewEdge(); break;
     default: html = viewPlayers(); bind = bindPlayers;
   }
+  onResize = null;
   view.innerHTML = html;
   if (bind) bind();
   const nav = route === "player" || route === "" ? "players" : route === "team" ? "teams" : route;
@@ -481,6 +706,9 @@ document.addEventListener("click", (e) => {
   const un = e.target.closest("[data-unpick]");
   if (un) { toggleCompare(un.dataset.unpick); if (location.hash.startsWith("#/compare")) render(); }
 });
+
+let onResize = null, resizeT;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => onResize && onResize(), 150); });
 
 let lastRoute = null;
 window.addEventListener("hashchange", () => {

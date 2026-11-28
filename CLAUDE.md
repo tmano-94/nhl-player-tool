@@ -7,6 +7,7 @@ An interactive NHL scouting web app: player stats, advanced stats, NHL EDGE trac
 - `data/raw/` holds source exports as received (Hockey Reference CSVs, NHL EDGE JSONs, PuckPedia contracts). Don't hand-edit them; replace them with new exports.
 - `scripts/build_data.py` merges the raw data into `app/data/*.json` (skaters, goalies, teams, edge, meta). Python standard library only.
 - `app/` is a static, dependency-free site: `index.html`, `styles.css`, `app.js` (vanilla JS, hash routing). No build step, no npm packages.
+- Contract value (`#/value` and the profile panel): `valueModel()` fits a least-squares line of performance on cap hit per position group; distance above/below the line is value. Chart is hand-built SVG in `drawValueChart()`.
 - `.github/workflows/pages.yml` re-runs the data build and publishes `app/` on every push to `main`.
 
 ## Commands
