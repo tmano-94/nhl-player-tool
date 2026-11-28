@@ -3,6 +3,8 @@
 
 const D = { skaters: [], goalies: [], teams: [], edge: null, meta: null, byId: new Map() };
 const MAX_COMPARE = 3;
+// Build stamp from the script URL (set by the deploy workflow) so browsers refetch data after each deploy
+const BUILD = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch { return ""; } })();
 
 // ---------------------------------------------------------------- formatting
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -755,7 +757,7 @@ window.addEventListener("hashchange", () => {
 
 async function boot() {
   try {
-    const get = (f) => fetch(`data/${f}.json`).then((r) => { if (!r.ok) throw new Error(`${f}.json: ${r.status}`); return r.json(); });
+    const get = (f) => fetch(`data/${f}.json${BUILD && BUILD !== "dev" ? `?v=${BUILD}` : ""}`).then((r) => { if (!r.ok) throw new Error(`${f}.json: ${r.status}`); return r.json(); });
     [D.skaters, D.goalies, D.teams, D.edge, D.meta] = await Promise.all(["skaters", "goalies", "teams", "edge", "meta"].map(get));
   } catch (err) {
     document.getElementById("view").innerHTML = `<p class="note">The player data didn't load (${esc(err.message)}). Serve the app folder over HTTP, for example <code>python3 -m http.server -d app</code>, and reload.</p>`;

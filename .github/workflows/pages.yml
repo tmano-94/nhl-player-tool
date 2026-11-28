@@ -27,6 +27,8 @@ jobs:
           python-version: "3.12"
       - name: Rebuild data from data/raw
         run: python3 scripts/build_data.py
+      - name: Stamp asset URLs with the commit so browsers load the new version
+        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" app/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
