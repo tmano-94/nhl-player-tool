@@ -12,6 +12,19 @@ python3 -m http.server -d app 8000
 # open http://localhost:8000
 ```
 
+## What's in the app
+
+- **Players**: sortable, filterable tables for skaters and goalies, with Scoring, Advanced, Usage and Contract views
+- **Player profile**: percentile scouting bars by position group, season stats, usage by situation, year-by-year contract with clauses, NHL EDGE data and the most statistically similar players
+- **Compare**: put 2–3 players head to head; percentiles plus contract and production
+- **Teams & cap**: cap space for every club, plus each team's cap outlook and roster
+- **EDGE tracking**: league leaderboards for speed, shot speed, distance, shot locations and zone time
+
+## Deploying
+
+`.github/workflows/pages.yml` rebuilds the data and publishes `app/` to GitHub Pages on every push to `main`.
+In the repo on GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions** once.
+
 ## Project layout
 
 ```

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NHL Scout</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="strip">
+    <a class="brand" href="#/">NHL Scout</a>
+    <nav aria-label="Main">
+      <a href="#/" data-nav="players">Players</a>
+      <a href="#/compare" data-nav="compare">Compare</a>
+      <a href="#/teams" data-nav="teams">Teams &amp; cap</a>
+      <a href="#/edge" data-nav="edge">EDGE tracking</a>
+    </nav>
+    <span class="asof" id="asof"></span>
+  </header>
+  <main id="view" tabindex="-1"><p class="loading">Loading player data…</p></main>
+  <aside class="tray" id="tray" hidden></aside>
+  <footer class="foot">
+    Stats from Hockey Reference, tracking from NHL EDGE, contracts from PuckPedia. Percentiles compare each player to his position group (forwards, defence or goalies) with a minimum games-played cut.
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
