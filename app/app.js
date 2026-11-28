@@ -641,13 +641,47 @@ function viewTeams() {
   }).join("")}</div>`;
 }
 
+// Team colours for the header strip: bg = strip background, fg = its text, accent = the rule under it
+const TEAM_COLORS = {
+  ANA: { bg: "#000000", fg: "#ffffff", accent: "#F47A38" }, BOS: { bg: "#000000", fg: "#ffffff", accent: "#FFB81C" },
+  BUF: { bg: "#003087", fg: "#ffffff", accent: "#FFB81C" }, CGY: { bg: "#C8102E", fg: "#ffffff", accent: "#F1BE48" },
+  CAR: { bg: "#CE1126", fg: "#ffffff", accent: "#000000" }, CHI: { bg: "#CF0A2C", fg: "#ffffff", accent: "#000000" },
+  COL: { bg: "#6F263D", fg: "#ffffff", accent: "#236192" }, CBJ: { bg: "#002654", fg: "#ffffff", accent: "#CE1126" },
+  DAL: { bg: "#006847", fg: "#ffffff", accent: "#8F8F8C" }, DET: { bg: "#CE1126", fg: "#ffffff", accent: "#ffffff" },
+  EDM: { bg: "#041E42", fg: "#ffffff", accent: "#FF4C00" }, FLA: { bg: "#041E42", fg: "#ffffff", accent: "#C8102E" },
+  LAK: { bg: "#111111", fg: "#ffffff", accent: "#A2AAAD" }, MIN: { bg: "#154734", fg: "#ffffff", accent: "#A6192E" },
+  MTL: { bg: "#AF1E2D", fg: "#ffffff", accent: "#192168" }, NSH: { bg: "#FFB81C", fg: "#041E42", accent: "#041E42" },
+  NJD: { bg: "#CE1126", fg: "#ffffff", accent: "#000000" }, NYI: { bg: "#00539B", fg: "#ffffff", accent: "#F47D30" },
+  NYR: { bg: "#0038A8", fg: "#ffffff", accent: "#CE1126" }, OTT: { bg: "#000000", fg: "#ffffff", accent: "#C52032" },
+  PHI: { bg: "#F74902", fg: "#000000", accent: "#000000" }, PIT: { bg: "#000000", fg: "#ffffff", accent: "#FCB514" },
+  SJS: { bg: "#006D75", fg: "#ffffff", accent: "#EA7200" }, SEA: { bg: "#001628", fg: "#ffffff", accent: "#99D9D9" },
+  STL: { bg: "#002F87", fg: "#ffffff", accent: "#FCB514" }, TBL: { bg: "#002868", fg: "#ffffff", accent: "#ffffff" },
+  TOR: { bg: "#00205B", fg: "#ffffff", accent: "#ffffff" }, UTA: { bg: "#010101", fg: "#ffffff", accent: "#6CACE4" },
+  VAN: { bg: "#00205B", fg: "#ffffff", accent: "#00843D" }, VEG: { bg: "#333F48", fg: "#ffffff", accent: "#B4975A" },
+  WSH: { bg: "#041E42", fg: "#ffffff", accent: "#C8102E" }, WPG: { bg: "#041E42", fg: "#ffffff", accent: "#AC162C" },
+};
+const NHL_LOGO_CODE = { VEG: "VGK" };
+const teamLogo = (abbr) => `https://assets.nhle.com/logos/nhl/svg/${NHL_LOGO_CODE[abbr] || abbr}_light.svg`;
+
+function applyTeamTheme(abbr) {
+  const c = TEAM_COLORS[abbr], s = document.documentElement.style;
+  if (c) { s.setProperty("--strip-bg", c.bg); s.setProperty("--strip-fg", c.fg); s.setProperty("--strip-accent", c.accent); }
+  else ["--strip-bg", "--strip-fg", "--strip-accent"].forEach((k) => s.removeProperty(k));
+}
+
 function viewTeam(abbr) {
   const t = D.teams.find((x) => x.abbr === abbr);
   if (!t) return `<p class="empty">No team with that code. <a href="#/teams">See all teams</a></p>`;
+  const tc = TEAM_COLORS[abbr] || { bg: "var(--puck)", fg: "#fff" };
+  const badge = `<span class="tbadge" style="background:${tc.bg};color:${tc.fg}">${abbr}</span>`;
+  const hero = `<div class="team-hero">
+    <span class="tlogo"><img src="${teamLogo(abbr)}" alt="${esc(t.name)} logo" width="112" height="112" onerror="this.outerHTML=this.parentNode.dataset.fallback" /></span>
+    <h1>${esc(t.name)}</h1>
+  </div>`.replace('class="tlogo"', `class="tlogo" data-fallback='${badge}'`);
   const seasons = Object.keys(t.cap);
   const keys = ["NHL Cap Limit", "Projected Cap Hit", "Projected Cap Space", "LTIR Pool", "Deadline Cap Space"];
   const roster = t.roster.map((id) => D.byId.get(id)).filter(Boolean).sort((a, b) => (b.contract?.capHit || 0) - (a.contract?.capHit || 0));
-  return `<h1 style="font-size:var(--s4);margin-bottom:1rem">${esc(t.name)}</h1>
+  return `${hero}
   <section><h2>Cap outlook</h2><div class="tablewrap"><table><thead><tr><th class="l"></th>${seasons.map((s) => `<th>${s}</th>`).join("")}</tr></thead><tbody>
     ${keys.map((k) => `<tr><td class="l">${k.replace("NHL ", "")}</td>${seasons.map((s) => { const v = t.cap[s][k]; return `<td class="num${k.includes("Space") && v < 0 ? " cold" : ""}">${money(v)}</td>`; }).join("")}</tr>`).join("")}
   </tbody></table></div>${t.source ? `<p class="sub" style="margin-top:.5rem"><a href="${esc(t.source)}" target="_blank" rel="noopener">Full cap table on PuckPedia</a></p>` : ""}</section>
@@ -689,6 +723,7 @@ function render() {
     default: html = viewPlayers(); bind = bindPlayers;
   }
   onResize = null;
+  applyTeamTheme(route === "team" ? param : null);
   view.innerHTML = html;
   if (bind) bind();
   const nav = route === "player" || route === "" ? "players" : route === "team" ? "teams" : route;
